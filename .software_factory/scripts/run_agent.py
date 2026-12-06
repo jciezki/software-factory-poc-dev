@@ -218,11 +218,15 @@ def main() -> None:
     parser.add_argument("--workspace", type=Path, default=REPO_ROOT, help="repo checkout to mount (default: this repo)")
     args = parser.parse_args()
 
-    if args.pr is not None:
-        message, what = build_pr_message(fetch_pr(args.pr)), f"pull request #{args.pr}"
+    message = ""
+    what = ""
     if args.issue is not None:
         message += build_user_message(fetch_issue(args.issue))
         what += f"issue #{args.issue}"
+    if args.pr is not None:
+        message += build_pr_message(fetch_pr(args.pr))
+        what += f"pull request #{args.pr}"
+
     output = run_agent(args.agent, message, args.image, args.workspace.resolve())
     args.out.write_text(output + "\n", encoding="utf-8")
     print(f"run_agent: {args.agent} finished for {what}, output in {args.out}")
