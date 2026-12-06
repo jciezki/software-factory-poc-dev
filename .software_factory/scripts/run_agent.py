@@ -28,8 +28,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-PROMPTS_DIR = REPO_ROOT / ".software_factory" / "agents" / "system_prompts"
+REPO_ROOT = Path(__file__).resolve().parents[1]
+PROMPTS_DIR = REPO_ROOT / "agents" / "system_prompts"
 
 # Per agent: the tools it may use per backend (anything not listed is unavailable), and whether it
 # may use GitHub. Claude: built-in tool names; its shell commands are further limited by
