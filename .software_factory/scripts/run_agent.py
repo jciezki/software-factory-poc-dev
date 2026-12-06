@@ -190,7 +190,7 @@ def run_agent(name: str, user_message: str, image: str, workspace: Path) -> str:
     ]
     print(f"run_agent: running {name} with {backend}", file=sys.stderr)
     try:
-        result = subprocess.run(cmd, input=stdin, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+        result = subprocess.run(cmd, input=stdin, capture_output=False, text=True, timeout=TIMEOUT_SECONDS)
     except subprocess.TimeoutExpired:
         fail(f"agent timed out after {TIMEOUT_SECONDS // 60} minutes")
 
