@@ -114,7 +114,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           HERMES_MODEL: ${{ inputs.hermes_model }}
         run: |
-          python3 ./.software_factory/scripts/run_agent.py \
+          python3 .software_factory/scripts/run_agent.py \
             --agent test_writer \
             --issue "$ISSUE" \
             --image "$IMAGE" \
