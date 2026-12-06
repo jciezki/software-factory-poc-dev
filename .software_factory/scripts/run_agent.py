@@ -52,6 +52,11 @@ AGENTS = {
         "github": True,
         "writable": False,
     },
+    "test_writer": {
+        "tools": {"claude": "Read,Grep,Glob,Bash", "hermes": "file,terminal"},
+        "github": True,
+        "writable": True,
+    },
 }
 
 # Commits made by agents.
@@ -206,9 +211,8 @@ def run_agent(name: str, user_message: str, image: str, workspace: Path) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--agent", required=True, help="agent name, e.g. issue_commenter")
-    target = parser.add_mutually_exclusive_group(required=True)
-    target.add_argument("--issue", type=int, help="issue number")
-    target.add_argument("--pr", type=int, help="pull request number")
+    parser.add_argument("--issue", type=int, help="issue number")
+    parser.add_argument("--pr", type=int, help="pull request number")
     parser.add_argument("--image", required=True, help="agent image, e.g. ghcr.io/owner/repo/agent:latest")
     parser.add_argument("--out", required=True, type=Path, help="file to write the agent output to")
     parser.add_argument("--workspace", type=Path, default=REPO_ROOT, help="repo checkout to mount (default: this repo)")
@@ -216,8 +220,9 @@ def main() -> None:
 
     if args.pr is not None:
         message, what = build_pr_message(fetch_pr(args.pr)), f"pull request #{args.pr}"
-    else:
-        message, what = build_user_message(fetch_issue(args.issue)), f"issue #{args.issue}"
+    if args.issue is not None:
+        message += build_user_message(fetch_issue(args.issue))
+        what += f"issue #{args.issue}"
     output = run_agent(args.agent, message, args.image, args.workspace.resolve())
     args.out.write_text(output + "\n", encoding="utf-8")
     print(f"run_agent: {args.agent} finished for {what}, output in {args.out}")

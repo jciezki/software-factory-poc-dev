@@ -32,6 +32,10 @@ name: agent_developer
 on:
   workflow_call:
     inputs:
+      pr_number:
+        description: "The pull request number to use for implementation"
+        required: true
+        type: number
       issue_number:
         description: "The issue number to implement"
         required: true
@@ -74,6 +78,7 @@ jobs:
       cancel-in-progress: false
     env:
       ISSUE: ${{ inputs.issue_number }}
+      PR: ${{ inputs.pr_number }}
       IMAGE: ${{ inputs.agent_image }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}  # the calling repository
@@ -117,6 +122,7 @@ jobs:
           python3 factory/.software_factory/scripts/run_agent.py \
             --agent developer \
             --issue "$ISSUE" \
+            --pr "$PR"       \
             --image "$IMAGE" \
             --workspace repo \
             --out "$OUTPUT"

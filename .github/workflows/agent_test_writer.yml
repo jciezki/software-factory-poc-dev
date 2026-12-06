@@ -1,0 +1,158 @@
+name: agent_developer
+
+# Reusable workflow: the developer agent implements an issue of the CALLING repository on the branch
+# agent/issue-<n>, pushes it and opens a draft pull request labelled "ready-for-review"; then the
+# reviewer agent (agent_reviewer.yml) reviews that draft. The developer gets this job's GITHUB_TOKEN
+# (contents, issues and pull-requests: write, this repository only, expires with the job). Claude
+# Code runs when the caller passes CLAUDE_CODE_OAUTH_TOKEN, otherwise Hermes on OpenRouter.
+#
+# Call it only from a maintainer action (a label), never on every new issue: the agent holds a
+# write token, and the issue text is written by whoever opened the issue.
+#
+#   on:
+#     issues:
+#       types: [labeled]
+#   jobs:
+#     develop:
+#       if: github.event.label.name == 'agent-ready'
+#       permissions:
+#         contents: write
+#         issues: write
+#         pull-requests: write
+#         packages: read
+#       uses: binary-bulls-org/software-factory-poc/.github/workflows/agent_developer.yml@main
+#       with:
+#         issue_number: ${{ github.event.issue.number }}
+#         hermes_model: ${{ vars.HERMES_MODEL }}
+#       secrets: inherit
+#
+# Protect the default branch (require a pull request) so the agent can only push its own branches.
+# Pull requests and labels created with GITHUB_TOKEN do not start other workflows (e.g. CI, or
+# on_pr_labeled.yml), which is why the review job below calls the reviewer directly.
+on:
+  workflow_call:
+    inputs:
+      issue_number:
+        description: "The issue number to write tests for"
+        required: true
+        type: number
+      agent_image:
+        description: "The Docker image for the agent"
+        required: false
+        type: string
+        default: ghcr.io/binary-bulls-org/software-factory-poc/agent:latest
+      hermes_model:
+        description: "The OpenRouter model ID for Hermes, e.g. nvidia/nemotron-3.5-lightning:free"
+        required: false
+        type: string
+        default: ""
+      factory_ref:
+        description: "Branch, tag or SHA of software-factory-poc to take the scripts and prompts from"
+        required: false
+        type: string
+        default: main
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: false
+      OPENROUTER_API_KEY:
+        required: false
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  packages: read
+
+jobs:
+  test_write:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      pr_number: ${{ steps.draft.outputs.pr_number }}
+    concurrency:
+      group: agent_test_writer-${{ github.repository }}-${{ inputs.issue_number }}
+      cancel-in-progress: false
+    env:
+      ISSUE: ${{ inputs.issue_number }}
+      IMAGE: ${{ inputs.agent_image }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}  # the calling repository
+    steps:
+      - name: Check out the calling repository (the agent works in it)
+        uses: actions/checkout@v4
+        with:
+          path: repo
+          persist-credentials: false  # the agent gets the token through gh, not .git/config
+
+      - name: Check out the factory (scripts and prompts)
+        uses: actions/checkout@v4
+        with:
+          repository: binary-bulls-org/software-factory-poc
+          ref: ${{ inputs.factory_ref }}
+          path: factory
+          persist-credentials: false
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull agent image
+        run: |
+          echo "OUTPUT=$RUNNER_TEMP/agent_developer_output.md" >> "$GITHUB_ENV"
+          docker pull "$IMAGE"
+
+      - name: Make sure the ready-for-implement label exists
+        run: |
+          gh label create ready-for-implement \
+            --description "Starts the developer agent" 2>/dev/null || true
+
+      - name: Run test writer agent
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          HERMES_MODEL: ${{ inputs.hermes_model }}
+        run: |
+          python3 factory/.software_factory/scripts/run_agent.py \
+            --agent test_writer \
+            --issue "$ISSUE" \
+            --image "$IMAGE" \
+            --workspace repo \
+            --out "$OUTPUT"
+
+      - name: Post summary
+        run: gh issue comment "$ISSUE" --body-file "$OUTPUT"
+
+      - name: Find the draft pull request for implementation
+        id: draft
+        run: |
+          pr=$(gh pr list --head "agent/issue-$ISSUE" --state open --json number,labels \
+            --jq '[.[] | select(any(.labels[]; .name == "ready-for-implement"))][0].number // empty')
+          echo "pr_number=$pr" >> "$GITHUB_OUTPUT"
+          echo "Pull request for implementation: ${pr:-none}"
+
+      - name: Report failure on the issue
+        if: failure()
+        run: |
+          gh issue comment "$ISSUE" --body "The test writer agent failed. Details: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+          To retry, remove the \`agent-ready\` label and add it again."
+
+  implement:
+    needs: test_write
+    if: needs.test_write.outputs.pr_number != ''
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+      packages: read
+    uses: ./.github/workflows/agent_developer.yml
+    with:
+      pr_number: ${{ fromJSON(needs.test_write.outputs.pr_number) }}
+      issue_number: ${{ inputs.issue_number }}
+      agent_image: ${{ inputs.agent_image }}
+      hermes_model: ${{ inputs.hermes_model }}
+      factory_ref: ${{ inputs.factory_ref }}
+    secrets: inherit
+

@@ -14,7 +14,7 @@ jobs:
       issues: write
       pull-requests: write
       packages: read
-    uses: ./.github/workflows/agent_developer.yml
+    uses: ./.github/workflows/agent_test_writer.yml
     with:
       issue_number: ${{ github.event.issue.number }}
       hermes_model: ${{ vars.HERMES_MODEL }}
