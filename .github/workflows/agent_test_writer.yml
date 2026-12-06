@@ -143,8 +143,8 @@ jobs:
     needs: test_write
     if: needs.test_write.outputs.pr_number != ''
     permissions:
-      contents: read
-      issues: read
+      contents: write
+      issues: write
       pull-requests: write
       packages: read
     uses: ./.github/workflows/agent_developer.yml
