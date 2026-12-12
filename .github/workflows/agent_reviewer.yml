@@ -152,11 +152,11 @@ jobs:
         if: always()
         run: gh pr edit "$PR" --remove-label ready-for-review || true
 
-    redevelop:
-        needs: review
-        if: needs.review.result != 'success' || failure()
-        uses: jciezki/software-factory-poc-dev/.github/workflows/agent_developer.yml
-        with:
-            issue_number: ${{ input.issue_number }}
+  redevelop:
+    needs: review
+    if: needs.review.result != 'success' || failure()
+    uses: jciezki/software-factory-poc-dev/.github/workflows/agent_developer.yml@main
+    with:
+      issue_number: ${{ inputs.issue_number }}
             
 
