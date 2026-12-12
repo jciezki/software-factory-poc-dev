@@ -154,8 +154,9 @@ jobs:
 
   redevelop:
     needs: review
+    runs-on: ubuntu-latest
     if: needs.review.result != 'success' || failure()
-    runs-on:
+    steps:
       - name: Re-enter orchestrator
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

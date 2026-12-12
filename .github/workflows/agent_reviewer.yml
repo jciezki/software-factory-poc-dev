@@ -63,6 +63,8 @@ permissions:
   issues: read
   pull-requests: write
   packages: read
+  checks: read
+  statuses: read
 
 env:
   PR: ${{ inputs.pr_number }}
