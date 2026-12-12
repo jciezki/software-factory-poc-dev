@@ -29,6 +29,10 @@ name: agent_reviewer
 on:
   workflow_call:
     inputs:
+      issue_number:
+        description: "The issue number to review the fix for"
+        required: true
+        type: number
       pr_number:
         description: "The pull request number to review"
         required: true
@@ -142,10 +146,17 @@ jobs:
       - name: Report failure on the pull request
         if: needs.review.result != 'success' || failure()
         run: |
-          gh pr comment "$PR" --body "The reviewer agent failed. Details: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-
-          To retry, remove the \`ready-for-review\` label and add it again."
+          gh pr comment "$PR" --body "The reviewer agent failed. Details: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
       - name: Remove the ready-for-review label (adding it again starts a new review)
         if: always()
         run: gh pr edit "$PR" --remove-label ready-for-review || true
+
+    redevelop:
+        needs: review
+        if: needs.review.result != 'success' || failure()
+        uses: jciezki/software-factory-poc-dev/.github/workflows/agent_developer.yml
+        with:
+            issue_number: ${{ input.issue_number }}
+            
+
