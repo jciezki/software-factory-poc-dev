@@ -63,8 +63,6 @@ permissions:
   issues: read
   pull-requests: write
   packages: read
-  checks: read
-  statuses: read
 
 env:
   PR: ${{ inputs.pr_number }}
@@ -79,8 +77,6 @@ jobs:
       issues: read
       pull-requests: read
       packages: read
-      checks: read
-      statuses: read
     env:
       IMAGE: ${{ inputs.agent_image }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
