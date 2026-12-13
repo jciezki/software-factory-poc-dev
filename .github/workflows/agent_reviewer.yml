@@ -155,42 +155,41 @@ jobs:
   redevelop:
     needs: [review, post]
     runs-on: ubuntu-latest
-    if: needs.review.result != 'success' || failure()
     steps:
+      - uses: actions/download-artifact@v4
+        if: needs.review.result == 'success'
+        with:
+          name: agent_reviewer_output
+          
+      - name: Check review output
+        id: check_review
+        if: needs.review.result == 'success'
+        run: |
+          # Adjust the path/filename to match what the agent actually outputs
+          OUTPUT_FILE="agent_reviewer_output.md"  # or output.md, response.txt, etc.
 
-    - name: Check review output
-      id: check_review
-      if: needs.review.result == 'success'
-      run: |
-        # Adjust the path/filename to match what the agent actually outputs
-        OUTPUT_FILE="agent_reviewer_output.txt"  # or output.md, response.txt, etc.
+          if [ ! -f "$OUTPUT_FILE" ]; then
+            echo "Output file not found, listing directory:"
+            ls -la
+            exit 1
+          fi
 
-        if [ ! -f "$OUTPUT_FILE" ]; then
-          echo "Output file not found, listing directory:"
-          ls -la
-          exit 1
-        fi
+          FIRST_LINE=$(head -n 1 "$OUTPUT_FILE")
 
-        FIRST_LINE=$(head -n 1 "$OUTPUT_FILE")
+          if [[ "$FIRST_LINE" == "Verdict: changes requested"* ]]; then
+            echo "changes_required=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changes_required=false" >> "$GITHUB_OUTPUT"
+          fi
 
-        if [[ "$FIRST_LINE" == "changes required"* ]]; then
-          echo "changes_required=true" >> "$GITHUB_OUTPUT"
-        else
-          echo "changes_required=false" >> "$GITHUB_OUTPUT"
-        fi
-
-    - name: Do something when changes are required
-      if: steps.check_review.outputs.changes_required == 'true'
-      run: |
-        echo "Agent requested changes — running follow-up action"
-        # your command here
-    - name: Re-enter orchestrator
-      env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        gh workflow run on_issue_labeled.yml \
-          --repo "${{ github.repository }}" \
-          --ref main \
-          -f issue_number=${{ inputs.issue_number }}
+      - name: Re-enter orchestrator
+        if: steps.check_review.outputs.changes_required == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run on_issue_labeled.yml \
+            --repo "${{ github.repository }}" \
+            --ref main \
+            -f issue_number=${{ inputs.issue_number }}
             
 
